@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Threading.Tasks;
@@ -27,17 +26,14 @@ namespace ScrollCapture
     /// <summary>선택된 영역을 반복 캡처하면서 스크롤하고, 프레임을 이어 붙입니다.</summary>
     /// <remarks>
     /// 자동 스크롤 한 번의 순서:
-    ///  커서를 영역 가운데로 → 휠 → 30ms → 커서를 영역 밖으로 → HoverSettleMs 대기
-    ///  → (휠부터 DelayMs 가 안 지났으면 나머지 대기) → 캡처
+    ///  커서를 영역 가운데로 → 휠 → DelayMs 대기 (커서는 그 자리에서 스크롤이 끝날 때까지 유지)
+    ///  → 커서를 영역 밖으로 → HoverSettleMs 대기 (hover 효과 해제) → 캡처
     /// </remarks>
     internal sealed class CaptureSession
     {
         private readonly Rectangle _region;
         private readonly CaptureOptions _options;
         private volatile bool _stopRequested;
-
-        // 휠 입력이 커서 아래 창으로 전달될 때까지 기다린 뒤 커서를 치움
-        private const int WheelDeliveryMs = 30;
 
         public CaptureSession(Rectangle region, CaptureOptions options)
         {
@@ -121,18 +117,15 @@ namespace ScrollCapture
 
                     if (!_options.ManualScroll)
                     {
-                        // 휠은 커서 아래 창으로 가므로 영역 가운데에서 보낸 뒤,
-                        // hover 효과가 찍히지 않도록 커서를 영역 밖으로 치우고 hover 가 풀릴 때까지 대기
-                        var sinceWheel = Stopwatch.StartNew();
+                        // 휠은 커서 아래 창으로 가므로 영역 가운데에서 보내고, 스크롤이 끝날 때까지 커서를 그대로 둠
+                        // (일찍 치우면 일부 프로그램은 스크롤을 처리하지 않음)
                         NativeMethods.SetCursorPos(center.X, center.Y);
                         NativeMethods.SendMouseWheel(-NativeMethods.WHEEL_DELTA * _options.WheelNotches);
-                        await Task.Delay(WheelDeliveryMs);
+                        await Task.Delay(_options.DelayMs);
+
+                        // hover 효과가 찍히지 않도록 커서를 영역 밖으로 치우고 hover 가 풀릴 때까지 대기
                         NativeMethods.SetCursorPos(parking.X, parking.Y);
                         await Task.Delay(_options.HoverSettleMs);
-
-                        // 스크롤 대기 시간(휠 기준)이 아직 남았으면 마저 대기
-                        int remaining = _options.DelayMs - (int)sinceWheel.ElapsedMilliseconds;
-                        if (remaining > 0) await Task.Delay(remaining);
                     }
                     else
                     {
