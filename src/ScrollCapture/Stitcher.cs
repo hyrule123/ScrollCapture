@@ -47,6 +47,13 @@ namespace ScrollCapture
         private int _committedHeight;
         private int _lastDy = -1;
 
+        // 진단용: 마지막 Add 의 헤더/푸터/이동량, 임계값과 무관한 최고 점수
+        private int _diagBestDy;
+        private double _diagBestScore;
+
+        /// <summary>마지막 Add 호출의 진단 정보 (디버그 로그용).</summary>
+        public string LastInfo { get; private set; } = "";
+
         public Stitcher(int width, int height)
         {
             _width = width;
@@ -86,7 +93,11 @@ namespace ScrollCapture
             Frame p = _last;
             int h = _height;
 
-            if (AllRowsEqual(p, b)) return AddResult.Identical;
+            if (AllRowsEqual(p, b))
+            {
+                LastInfo = "identical";
+                return AddResult.Identical;
+            }
 
             // 고정 헤더(T) / 푸터(F) 탐지
             int t = 0;
@@ -121,6 +132,10 @@ namespace ScrollCapture
                 _lastCommitted = mStart;
                 result = AddResult.NoMatch;
             }
+
+            LastInfo = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "header={0} footer={1} dy={2} best={3}@{4:0.000} lastDy={5}",
+                t, f, dy, _diagBestDy, _diagBestScore, _lastDy);
 
             _last = b;
             FrameCount++;
@@ -179,6 +194,8 @@ namespace ScrollCapture
         {
             int mLen = mEnd - mStart;
             int minOverlap = Math.Max(8, mLen / 20);
+            _diagBestDy = -1;
+            _diagBestScore = 0;
             if (mLen <= minOverlap) return -1;
 
             int bestDy = -1;
@@ -200,6 +217,7 @@ namespace ScrollCapture
 
                 if (considered < 4) continue;
                 double score = (double)matched / considered;
+                if (score > _diagBestScore) { _diagBestScore = score; _diagBestDy = dy; }
                 if (score < MatchThreshold) continue;
 
                 bool better;

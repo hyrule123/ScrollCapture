@@ -243,6 +243,7 @@ namespace ScrollCapture
                 DelayMs = (int)_delay.Value,
                 MaxHeight = (int)_maxHeight.Value,
                 HoverSettleMs = (int)_hoverSettle.Value,
+                DebugSaveFrames = AppSettings.Current.DebugSaveFrames,
             };
 
             bool hidResult = false;

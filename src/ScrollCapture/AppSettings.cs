@@ -28,6 +28,7 @@ namespace ScrollCapture
         public int ManualIntervalMs = 100;
         public int MaxHeight = 30000;
         public int HoverSettleMs = 200;
+        public bool DebugSaveFrames; // ini 에서만 설정
 
         // [MainWindow]
         public Point? MainLocation;
@@ -56,7 +57,7 @@ namespace ScrollCapture
         }
 
         /// <summary>
-        /// ini 에서만 바꿀 수 있는 값(화면에 입력란이 없는 값)을 파일에서 다시 읽습니다.
+        /// ini 에서만 바꿀 수 있는 값(화면에 입력란이 없는 값: JpegQuality, DebugSaveFrames)을 파일에서 다시 읽습니다.
         /// 프로그램 실행 중에 ini 를 고쳐도 반영되고, 저장할 때 이전 값으로 덮어쓰지 않도록 함.
         /// </summary>
         public void ReloadFileOnlyValues()
@@ -67,6 +68,7 @@ namespace ScrollCapture
                 var fresh = new AppSettings();
                 fresh.Apply(Parse(File.ReadAllLines(FilePath, Encoding.UTF8)));
                 JpegQuality = fresh.JpegQuality;
+                DebugSaveFrames = fresh.DebugSaveFrames;
             }
             catch (Exception)
             {
@@ -109,6 +111,8 @@ namespace ScrollCapture
             sb.AppendLine("MaxHeight=" + I(MaxHeight));
             sb.AppendLine("; 자동 스크롤: 커서를 캡처 영역 밖으로 치운 뒤 캡처까지 대기 시간(ms). hover 효과가 사라질 때까지 기다림");
             sb.AppendLine("HoverSettleMs=" + I(HoverSettleMs));
+            sb.AppendLine("; 1 = 캡처한 프레임을 exe 옆 ScrollCapture_Debug 폴더에 PNG 로 저장 (이어 붙이기 문제 진단용)");
+            sb.AppendLine("DebugSaveFrames=" + (DebugSaveFrames ? "1" : "0"));
             sb.AppendLine();
             sb.AppendLine("[MainWindow]");
             sb.AppendLine("X=" + (MainLocation.HasValue ? I(MainLocation.Value.X) : ""));
@@ -132,6 +136,7 @@ namespace ScrollCapture
             ManualIntervalMs = GetInt(v, "capture.manualintervalms", 30, 5000, ManualIntervalMs);
             MaxHeight = GetInt(v, "capture.maxheight", 500, 200000, MaxHeight);
             HoverSettleMs = GetInt(v, "capture.hoversettlems", 0, 5000, HoverSettleMs);
+            DebugSaveFrames = GetInt(v, "capture.debugsaveframes", 0, 1, 0) == 1;
 
             int x, y;
             if (TryInt(v, "mainwindow.x", out x) && TryInt(v, "mainwindow.y", out y))

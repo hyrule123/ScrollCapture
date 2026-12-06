@@ -1,5 +1,9 @@
 using System;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Windows.Forms;
 using System.Threading.Tasks;
 
@@ -13,6 +17,67 @@ namespace ScrollCapture
         public int MaxHeight = 30000;
         /// <summary>자동 스크롤: 마우스를 영역 밖으로 옮긴 뒤 캡처까지 기다리는 시간 (hover 애니메이션 대기).</summary>
         public int HoverSettleMs = 200;
+        /// <summary>진단용: 각 프레임을 PNG 로 저장하고 이어 붙이기 결과를 log.txt 에 기록.</summary>
+        public bool DebugSaveFrames;
+    }
+
+    /// <summary>
+    /// 디버그 프레임 저장: exe 옆 ScrollCapture_Debug\yyyyMMdd_HHmmss\ 에 frame_000.png ... 와 log.txt.
+    /// 폴더를 만들 수 없으면 조용히 비활성화됩니다 (캡처에는 영향 없음).
+    /// </summary>
+    internal sealed class FrameDebugLog
+    {
+        private readonly string _dir;
+        private readonly StringBuilder _log = new StringBuilder();
+        private int _index;
+
+        private FrameDebugLog(string dir) { _dir = dir; }
+
+        public string Directory { get { return _dir; } }
+
+        public static FrameDebugLog TryCreate(Rectangle region, CaptureOptions o)
+        {
+            try
+            {
+                string root = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "ScrollCapture_Debug");
+                string dir = Path.Combine(root, DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture));
+                System.IO.Directory.CreateDirectory(dir);
+                var d = new FrameDebugLog(dir);
+                var mon = Screen.FromRectangle(region);
+                d.Line(string.Format(CultureInfo.InvariantCulture,
+                    "region={0},{1} {2}x{3}  monitor={4} {5}x{6}",
+                    region.X, region.Y, region.Width, region.Height, mon.DeviceName, mon.Bounds.Width, mon.Bounds.Height));
+                d.Line(string.Format(CultureInfo.InvariantCulture,
+                    "mode={0} wheelNotches={1} delayMs={2} hoverSettleMs={3} maxHeight={4}",
+                    o.ManualScroll ? "Manual" : "Auto", o.WheelNotches, o.DelayMs, o.HoverSettleMs, o.MaxHeight));
+                d.Flush();
+                return d;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>프레임을 저장하고 저장한 파일 이름을 반환합니다. (Bitmap 은 Dispose 하지 않음)</summary>
+        public string SaveFrame(Bitmap frame)
+        {
+            string name = string.Format(CultureInfo.InvariantCulture, "frame_{0:000}.png", _index++);
+            try { frame.Save(Path.Combine(_dir, name), ImageFormat.Png); }
+            catch (Exception ex) { Line(name + " 저장 실패: " + ex.Message); }
+            return name;
+        }
+
+        public void Line(string text)
+        {
+            _log.AppendLine(text);
+        }
+
+        public void Flush()
+        {
+            try { File.WriteAllText(Path.Combine(_dir, "log.txt"), _log.ToString(), new UTF8Encoding(false)); }
+            catch (Exception) { }
+        }
     }
 
     internal sealed class CaptureResult
@@ -21,6 +86,8 @@ namespace ScrollCapture
         public int Frames;
         public int NoMatchCount;
         public bool HitMaxHeight;
+        /// <summary>디버그 프레임을 저장한 폴더 (저장하지 않았으면 null).</summary>
+        public string DebugDirectory;
     }
 
     /// <summary>선택된 영역을 반복 캡처하면서 스크롤하고, 프레임을 이어 붙입니다.</summary>
@@ -70,6 +137,20 @@ namespace ScrollCapture
             return new Point(mon.Right - 1, mon.Bottom - 1);
         }
 
+        /// <summary>영역을 캡처해 이어 붙입니다. 디버그 모드면 프레임 저장과 결과 기록도 함께.</summary>
+        private AddResult CaptureAndAdd(Stitcher stitcher, FrameDebugLog debug)
+        {
+            var bmp = ScreenCapture.Capture(_region);
+            if (debug == null) return stitcher.Add(bmp);
+
+            string name = debug.SaveFrame(bmp);
+            var result = stitcher.Add(bmp); // bmp 는 여기서 Dispose 됨
+            debug.Line(string.Format(CultureInfo.InvariantCulture, "{0,-14}{1,-10}{2}  height={3}",
+                name, result, stitcher.LastInfo, stitcher.CurrentHeight));
+            debug.Flush();
+            return result;
+        }
+
         public async Task<CaptureResult> RunAsync()
         {
             var stitcher = new Stitcher(_region.Width, _region.Height);
@@ -82,6 +163,7 @@ namespace ScrollCapture
 
             int noMatch = 0;
             bool hitMax = false;
+            var debug = _options.DebugSaveFrames ? FrameDebugLog.TryCreate(_region, _options) : null;
 
             try
             {
@@ -92,7 +174,6 @@ namespace ScrollCapture
 
                 await Task.Delay(120); // 오버레이가 사라지고 화면이 갱신될 시간
 
-                var region = _region;
                 Point parking = FindParkingPoint(status);
 
                 if (!_options.ManualScroll)
@@ -102,7 +183,7 @@ namespace ScrollCapture
                     await Task.Delay(_options.HoverSettleMs);
                 }
 
-                await Task.Run(() => stitcher.Add(ScreenCapture.Capture(region)));
+                await Task.Run(() => CaptureAndAdd(stitcher, debug));
 
                 var center = new Point(_region.Left + _region.Width / 2, _region.Top + _region.Height / 2);
                 int identicalStreak = 0;
@@ -133,7 +214,7 @@ namespace ScrollCapture
                     }
                     if (_stopRequested) break;
 
-                    var result = await Task.Run(() => stitcher.Add(ScreenCapture.Capture(region)));
+                    var result = await Task.Run(() => CaptureAndAdd(stitcher, debug));
 
                     if (result == AddResult.Identical)
                     {
@@ -152,6 +233,13 @@ namespace ScrollCapture
                         noMatch > 0 ? string.Format(" · 불일치 {0}", noMatch) : ""));
                 }
 
+                if (debug != null)
+                {
+                    debug.Line(string.Format(CultureInfo.InvariantCulture, "end: frames={0} noMatch={1} hitMax={2} stopped={3}",
+                        stitcher.FrameCount, noMatch, hitMax, _stopRequested));
+                    debug.Flush();
+                }
+
                 var image = await Task.Run(() => stitcher.Finish());
                 return new CaptureResult
                 {
@@ -159,6 +247,7 @@ namespace ScrollCapture
                     Frames = stitcher.FrameCount,
                     NoMatchCount = noMatch,
                     HitMaxHeight = hitMax,
+                    DebugDirectory = debug != null ? debug.Directory : null,
                 };
             }
             finally

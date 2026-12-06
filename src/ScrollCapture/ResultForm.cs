@@ -64,6 +64,8 @@ namespace ScrollCapture
                 suffix += string.Format(" · ⚠ 겹침 탐지 실패 {0}회 (스크롤 양을 줄여 보세요)", result.NoMatchCount);
             if (result.HitMaxHeight)
                 suffix += " · 최대 높이 도달";
+            if (result.DebugDirectory != null)
+                suffix += " · 디버그 프레임 저장: " + result.DebugDirectory;
             _infoSuffix = suffix;
             _infoColor = result.NoMatchCount > 0 ? Color.DarkRed : SystemColors.ControlText;
 
