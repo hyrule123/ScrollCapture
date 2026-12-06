@@ -228,6 +228,7 @@ namespace ScrollCapture
                 WheelNotches = (int)_notches.Value,
                 DelayMs = (int)_delay.Value,
                 MaxHeight = (int)_maxHeight.Value,
+                HoverSettleMs = AppSettings.Current.HoverSettleMs,
             };
 
             SaveSettings();

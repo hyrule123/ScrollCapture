@@ -27,6 +27,7 @@ namespace ScrollCapture
         public int AutoDelayMs = 300;
         public int ManualIntervalMs = 100;
         public int MaxHeight = 30000;
+        public int HoverSettleMs = 100;
 
         // [MainWindow]
         public Point? MainLocation;
@@ -87,6 +88,8 @@ namespace ScrollCapture
             sb.AppendLine("AutoDelayMs=" + I(AutoDelayMs));
             sb.AppendLine("ManualIntervalMs=" + I(ManualIntervalMs));
             sb.AppendLine("MaxHeight=" + I(MaxHeight));
+            sb.AppendLine("; 자동 스크롤: 마우스를 캡처 영역 밖으로 옮긴 뒤 캡처까지 대기 시간(ms). hover 효과가 사라질 때까지 기다림");
+            sb.AppendLine("HoverSettleMs=" + I(HoverSettleMs));
             sb.AppendLine();
             sb.AppendLine("[MainWindow]");
             sb.AppendLine("X=" + (MainLocation.HasValue ? I(MainLocation.Value.X) : ""));
@@ -109,6 +112,7 @@ namespace ScrollCapture
             AutoDelayMs = GetInt(v, "capture.autodelayms", 30, 5000, AutoDelayMs);
             ManualIntervalMs = GetInt(v, "capture.manualintervalms", 30, 5000, ManualIntervalMs);
             MaxHeight = GetInt(v, "capture.maxheight", 500, 200000, MaxHeight);
+            HoverSettleMs = GetInt(v, "capture.hoversettlems", 0, 5000, HoverSettleMs);
 
             int x, y;
             if (TryInt(v, "mainwindow.x", out x) && TryInt(v, "mainwindow.y", out y))
