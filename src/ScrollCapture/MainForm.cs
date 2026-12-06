@@ -188,6 +188,7 @@ namespace ScrollCapture
         private void SaveSettings()
         {
             var s = AppSettings.Current;
+            s.ReloadFileOnlyValues(); // 실행 중에 ini 를 직접 고친 값이 있으면 그 값을 유지
             s.ManualScroll = _manualMode.Checked;
             s.WheelNotches = (int)_notches.Value;
             if (_manualMode.Checked) { _manualIntervalMs = (int)_delay.Value; }
@@ -222,6 +223,9 @@ namespace ScrollCapture
             if (_busy) return;
             _busy = true;
 
+            // 먼저 저장: ini 에서만 설정하는 값(HoverSettleMs 등)을 파일에서 다시 읽은 뒤 옵션에 반영
+            SaveSettings();
+
             var options = new CaptureOptions
             {
                 ManualScroll = _manualMode.Checked,
@@ -230,8 +234,6 @@ namespace ScrollCapture
                 MaxHeight = (int)_maxHeight.Value,
                 HoverSettleMs = AppSettings.Current.HoverSettleMs,
             };
-
-            SaveSettings();
 
             bool hidResult = false;
             try

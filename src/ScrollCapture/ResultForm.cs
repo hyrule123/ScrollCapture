@@ -152,6 +152,7 @@ namespace ScrollCapture
                 dlg.Title = "캡처 이미지 저장";
                 dlg.Filter = "PNG 이미지 (*.png)|*.png|JPEG 이미지 (*.jpg)|*.jpg|BMP 이미지 (*.bmp)|*.bmp";
                 var settings = AppSettings.Current;
+                settings.ReloadFileOnlyValues(); // 실행 중에 고친 JpegQuality 반영
                 int format = settings.SaveFormatIndex >= 1 && settings.SaveFormatIndex <= 3 ? settings.SaveFormatIndex : 1;
                 string defaultExt = format == 2 ? ".jpg" : format == 3 ? ".bmp" : ".png";
                 dlg.FilterIndex = format;

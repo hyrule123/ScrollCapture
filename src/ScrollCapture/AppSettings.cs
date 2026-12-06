@@ -55,6 +55,26 @@ namespace ScrollCapture
             Current = s;
         }
 
+        /// <summary>
+        /// ini 에서만 바꿀 수 있는 값(화면에 입력란이 없는 값)을 파일에서 다시 읽습니다.
+        /// 프로그램 실행 중에 ini 를 고쳐도 반영되고, 저장할 때 이전 값으로 덮어쓰지 않도록 함.
+        /// </summary>
+        public void ReloadFileOnlyValues()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                var fresh = new AppSettings();
+                fresh.Apply(Parse(File.ReadAllLines(FilePath, Encoding.UTF8)));
+                HoverSettleMs = fresh.HoverSettleMs;
+                JpegQuality = fresh.JpegQuality;
+            }
+            catch (Exception)
+            {
+                // 읽을 수 없으면 현재 값 유지
+            }
+        }
+
         public bool Save()
         {
             try
