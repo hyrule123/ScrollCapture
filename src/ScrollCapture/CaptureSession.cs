@@ -19,6 +19,8 @@ namespace ScrollCapture
         public int HoverSettleMs = 200;
         /// <summary>진단용: 각 프레임을 PNG 로 저장하고 이어 붙이기 결과를 log.txt 에 기록.</summary>
         public bool DebugSaveFrames;
+        /// <summary>이어 붙이기 허용 오차 (픽셀 R/G/B 차이, 0 = 정확히 같은 행만).</summary>
+        public int MatchTolerance = 12;
     }
 
     /// <summary>
@@ -48,8 +50,8 @@ namespace ScrollCapture
                     "region={0},{1} {2}x{3}  monitor={4} {5}x{6}",
                     region.X, region.Y, region.Width, region.Height, mon.DeviceName, mon.Bounds.Width, mon.Bounds.Height));
                 d.Line(string.Format(CultureInfo.InvariantCulture,
-                    "mode={0} wheelNotches={1} delayMs={2} hoverSettleMs={3} maxHeight={4}",
-                    o.ManualScroll ? "Manual" : "Auto", o.WheelNotches, o.DelayMs, o.HoverSettleMs, o.MaxHeight));
+                    "mode={0} wheelNotches={1} delayMs={2} hoverSettleMs={3} maxHeight={4} matchTolerance={5}",
+                    o.ManualScroll ? "Manual" : "Auto", o.WheelNotches, o.DelayMs, o.HoverSettleMs, o.MaxHeight, o.MatchTolerance));
                 d.Flush();
                 return d;
             }
@@ -153,7 +155,7 @@ namespace ScrollCapture
 
         public async Task<CaptureResult> RunAsync()
         {
-            var stitcher = new Stitcher(_region.Width, _region.Height);
+            var stitcher = new Stitcher(_region.Width, _region.Height) { MatchTolerance = _options.MatchTolerance };
             var border = new RegionBorderForm(_region, 3, Color.FromArgb(255, 0, 0));
             var status = new CaptureStatusForm(_options.ManualScroll);
             status.StopRequested += (s, e) => _stopRequested = true;

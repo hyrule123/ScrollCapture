@@ -13,6 +13,14 @@ internal static class Program
         Run("large blank gaps", () => Scenario(seed: 3, width: 400, view: 300, header: 0, footer: 0, docHeight: 2500, steps: Steps(120), scrollbar: false, blankGaps: true));
         Run("variable steps with repeats (manual mode)", () => Scenario(seed: 4, width: 300, view: 250, header: 40, footer: 0, docHeight: 1800, steps: new[] { 0, 37, 0, 100, 5, 0, 150, 73, 200, 1, 0 }, scrollbar: true));
         Run("single frame", () => Scenario(seed: 5, width: 200, view: 150, header: 0, footer: 0, docHeight: 150, steps: Steps(50), scrollbar: false));
+        // 배율 125% 등에서 같은 줄이 ±5 정도 다르게 그려지고, 화면 위쪽에 고정된 옅은 그라데이션이 있는 경우
+        Run("render noise + top tint, fixed step", () => Scenario(seed: 6, width: 314, view: 300, header: 0, footer: 0, docHeight: 2400, steps: Steps(99), scrollbar: true, noise: true));
+        Run("render noise + top tint, variable steps", () => Scenario(seed: 7, width: 300, view: 260, header: 0, footer: 0, docHeight: 2000, steps: new[] { 0, 33, 0, 120, 7, 0, 99, 180, 1, 0 }, scrollbar: false, noise: true, blankGaps: true));
+        Run("render noise fails without tolerance", () =>
+        {
+            var err = Scenario(seed: 6, width: 314, view: 300, header: 0, footer: 0, docHeight: 2400, steps: Steps(99), scrollbar: true, noise: true, tolerance: 0);
+            return err != null && err.StartsWith("NoMatch") ? null : "expected NoMatch, got: " + (err ?? "pass");
+        });
 
         Console.WriteLine(_failures == 0 ? "ALL PASSED" : _failures + " FAILED");
         return _failures == 0 ? 0 : 1;
@@ -60,7 +68,7 @@ internal static class Program
         return a;
     }
 
-    private static string Scenario(int seed, int width, int view, int header, int footer, int docHeight, int[] steps, bool scrollbar, bool blankGaps = false)
+    private static string Scenario(int seed, int width, int view, int header, int footer, int docHeight, int[] steps, bool scrollbar, bool blankGaps = false, bool noise = false, int tolerance = 12)
     {
         var rnd = new Random(seed);
         int body = view - header - footer;
@@ -69,15 +77,22 @@ internal static class Program
         var foot = Fixed(rnd, width, footer, unchecked((int)0xFF222222));
         int maxOffset = Math.Max(0, docHeight - body);
 
-        var st = new Stitcher(width, view);
+        var st = new Stitcher(width, view) { MatchTolerance = tolerance };
+        var noiseRnd = new Random(seed * 31);
+        Func<int, int[]> frame = off =>
+        {
+            var px = Render(doc, head, foot, width, view, header, footer, docHeight, off, scrollbar);
+            if (noise) AddRenderNoise(px, width, view, noiseRnd);
+            return px;
+        };
         int offset = 0;
-        st.Add(Render(doc, head, foot, width, view, header, footer, docHeight, offset, scrollbar), width, view);
+        st.Add(frame(offset), width, view);
 
         int identical = 0;
         foreach (int s in steps)
         {
             offset = Math.Min(maxOffset, offset + s);
-            var r = st.Add(Render(doc, head, foot, width, view, header, footer, docHeight, offset, scrollbar), width, view);
+            var r = st.Add(frame(offset), width, view);
             if (r == AddResult.NoMatch) return "NoMatch at offset " + offset + " step " + s;
             if (offset == maxOffset && r == AddResult.Identical && ++identical >= 2) break;
         }
@@ -99,10 +114,42 @@ internal static class Program
             else { srcArr = foot; srcRow = y - header - shownDoc; }
 
             for (int x = 0; x < cmpW; x++)
-                if ((result[y * width + x] | unchecked((int)0xFF000000)) != srcArr[srcRow * width + x])
+            {
+                int got = result[y * width + x] | unchecked((int)0xFF000000), want = srcArr[srcRow * width + x];
+                if (noise ? !Close(got, want, 12) : got != want)
                     return string.Format("pixel mismatch at row {0}", y);
+            }
         }
         return null;
+    }
+
+    private static bool Close(int u, int v, int tol)
+    {
+        for (int sh = 0; sh <= 16; sh += 8)
+            if (Math.Abs(((u >> sh) & 0xFF) - ((v >> sh) & 0xFF)) > tol) return false;
+        return true;
+    }
+
+    /// <summary>프레임마다 다른 ±5 색 잡음(30% 픽셀) + 위쪽 40줄 고정 그라데이션(최대 -4).</summary>
+    private static void AddRenderNoise(int[] px, int w, int view, Random rnd)
+    {
+        for (int y = 0; y < view; y++)
+        {
+            int tint = y < 40 ? (40 - y) / 10 : 0;
+            for (int x = 0; x < w; x++)
+            {
+                int v = px[y * w + x];
+                bool jitter = rnd.Next(10) < 3;
+                if (!jitter && tint == 0) continue;
+                int c = 0;
+                for (int sh = 0; sh <= 16; sh += 8)
+                {
+                    int ch = ((v >> sh) & 0xFF) - tint + (jitter ? rnd.Next(-5, 6) : 0);
+                    c |= Math.Max(0, Math.Min(255, ch)) << sh;
+                }
+                px[y * w + x] = unchecked((int)0xFF000000) | c;
+            }
+        }
     }
 
     private static int[] Render(int[] doc, int[] head, int[] foot, int w, int view, int header, int footer, int docH, int offset, bool scrollbar)

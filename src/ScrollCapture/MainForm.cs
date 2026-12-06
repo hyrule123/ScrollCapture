@@ -244,6 +244,7 @@ namespace ScrollCapture
                 MaxHeight = (int)_maxHeight.Value,
                 HoverSettleMs = (int)_hoverSettle.Value,
                 DebugSaveFrames = AppSettings.Current.DebugSaveFrames,
+                MatchTolerance = AppSettings.Current.MatchTolerance,
             };
 
             bool hidResult = false;
