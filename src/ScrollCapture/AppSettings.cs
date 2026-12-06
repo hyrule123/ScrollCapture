@@ -27,7 +27,7 @@ namespace ScrollCapture
         public int AutoDelayMs = 300;
         public int ManualIntervalMs = 100;
         public int MaxHeight = 30000;
-        public int HoverSettleMs = 100;
+        public int HoverSettleMs = 200;
 
         // [MainWindow]
         public Point? MainLocation;
@@ -66,7 +66,6 @@ namespace ScrollCapture
                 if (!File.Exists(FilePath)) return;
                 var fresh = new AppSettings();
                 fresh.Apply(Parse(File.ReadAllLines(FilePath, Encoding.UTF8)));
-                HoverSettleMs = fresh.HoverSettleMs;
                 JpegQuality = fresh.JpegQuality;
             }
             catch (Exception)
@@ -108,7 +107,7 @@ namespace ScrollCapture
             sb.AppendLine("AutoDelayMs=" + I(AutoDelayMs));
             sb.AppendLine("ManualIntervalMs=" + I(ManualIntervalMs));
             sb.AppendLine("MaxHeight=" + I(MaxHeight));
-            sb.AppendLine("; 자동 스크롤: 마우스를 캡처 영역 밖으로 옮긴 뒤 캡처까지 대기 시간(ms). hover 효과가 사라질 때까지 기다림");
+            sb.AppendLine("; 자동 스크롤: 커서를 캡처 영역 밖으로 치운 뒤 캡처까지 대기 시간(ms). hover 효과가 사라질 때까지 기다림");
             sb.AppendLine("HoverSettleMs=" + I(HoverSettleMs));
             sb.AppendLine();
             sb.AppendLine("[MainWindow]");

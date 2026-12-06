@@ -13,6 +13,8 @@ namespace ScrollCapture
         private readonly NumericUpDown _notches;
         private readonly NumericUpDown _delay;
         private readonly NumericUpDown _maxHeight;
+        private readonly NumericUpDown _hoverSettle;
+        private readonly Label _hoverSettleLabel;
         private readonly Label _delayLabel;
         private readonly Label _notchLabel;
         private bool _busy;
@@ -88,9 +90,14 @@ namespace ScrollCapture
             _delay = MakeNumber(30, 5000, settings.ManualScroll ? settings.ManualIntervalMs : settings.AutoDelayMs, 10);
             AddRow(table, 3, _delayLabel, _delay);
 
+            // 자동 스크롤에서 hover 효과가 찍히지 않도록, 커서를 영역 밖으로 치운 뒤 기다리는 시간
+            _hoverSettleLabel = MakeLabel("커서 치운 후 대기 (ms)");
+            _hoverSettle = MakeNumber(0, 5000, settings.HoverSettleMs, 10);
+            AddRow(table, 4, _hoverSettleLabel, _hoverSettle);
+
             _maxHeight = MakeNumber(500, 200000, settings.MaxHeight, 1000);
             _maxHeight.ThousandsSeparator = true;
-            AddRow(table, 4, MakeLabel("최대 높이 (px)"), _maxHeight);
+            AddRow(table, 5, MakeLabel("최대 높이 (px)"), _maxHeight);
 
             var hint = new Label
             {
@@ -102,7 +109,7 @@ namespace ScrollCapture
                        "캡처 중: Esc 또는 [완료] 버튼으로 종료합니다.\n" +
                        "고정 헤더/푸터는 자동으로 한 번만 포함됩니다.",
             };
-            table.Controls.Add(hint, 0, 5);
+            table.Controls.Add(hint, 0, 6);
             table.SetColumnSpan(hint, 2);
 
             Controls.Add(table);
@@ -145,6 +152,8 @@ namespace ScrollCapture
             bool manual = _manualMode.Checked;
             _notches.Enabled = !manual;
             _notchLabel.Enabled = !manual;
+            _hoverSettle.Enabled = !manual;      // 직접 스크롤 모드에서는 커서를 움직이지 않음
+            _hoverSettleLabel.Enabled = !manual;
             _delayLabel.Text = manual ? "캡처 간격 (ms)" : "대기 시간 (ms)";
 
             // 모드가 바뀌면 이전 모드의 값을 기억하고, 새 모드의 값을 불러옴
@@ -188,7 +197,7 @@ namespace ScrollCapture
         private void SaveSettings()
         {
             var s = AppSettings.Current;
-            s.ReloadFileOnlyValues(); // 실행 중에 ini 를 직접 고친 값이 있으면 그 값을 유지
+            s.ReloadFileOnlyValues(); // 실행 중에 ini 를 직접 고친 값(JpegQuality)이 있으면 그 값을 유지
             s.ManualScroll = _manualMode.Checked;
             s.WheelNotches = (int)_notches.Value;
             if (_manualMode.Checked) { _manualIntervalMs = (int)_delay.Value; }
@@ -196,6 +205,7 @@ namespace ScrollCapture
             s.AutoDelayMs = _autoDelayMs;
             s.ManualIntervalMs = _manualIntervalMs;
             s.MaxHeight = (int)_maxHeight.Value;
+            s.HoverSettleMs = (int)_hoverSettle.Value;
             if (WindowState == FormWindowState.Normal) s.MainLocation = Location;
 
             if (!s.Save() && !_saveErrorShown)
@@ -223,7 +233,7 @@ namespace ScrollCapture
             if (_busy) return;
             _busy = true;
 
-            // 먼저 저장: ini 에서만 설정하는 값(HoverSettleMs 등)을 파일에서 다시 읽은 뒤 옵션에 반영
+            // 설정을 먼저 저장 (ini 에서만 설정하는 값은 파일의 최신 값을 유지)
             SaveSettings();
 
             var options = new CaptureOptions
@@ -232,7 +242,7 @@ namespace ScrollCapture
                 WheelNotches = (int)_notches.Value,
                 DelayMs = (int)_delay.Value,
                 MaxHeight = (int)_maxHeight.Value,
-                HoverSettleMs = AppSettings.Current.HoverSettleMs,
+                HoverSettleMs = (int)_hoverSettle.Value,
             };
 
             bool hidResult = false;

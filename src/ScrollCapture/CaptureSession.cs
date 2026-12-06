@@ -12,7 +12,7 @@ namespace ScrollCapture
         public int DelayMs = 300;
         public int MaxHeight = 30000;
         /// <summary>자동 스크롤: 마우스를 영역 밖으로 옮긴 뒤 캡처까지 기다리는 시간 (hover 애니메이션 대기).</summary>
-        public int HoverSettleMs = 100;
+        public int HoverSettleMs = 200;
     }
 
     internal sealed class CaptureResult
